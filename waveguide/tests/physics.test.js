@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { waveNumber, cutoffInfo, theoryCurve } = require('../physics.js');
+const { waveNumber, cutoffInfo, theoryCurve, fitExponential } = require('../physics.js');
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -38,6 +38,19 @@ test('theoryCurve: 차단은 지수 감쇠', () => {
   near(curve[0], 1, 1e-9, 'x0에서 1');
   near(curve[1], Math.exp(-kappa * 50), 1e-9, '50칸');
   assert.ok(curve[2] < curve[1] && curve[1] < curve[0], '단조 감소');
+});
+
+test('fitExponential: 순수 지수 감쇠에서 κ 복원 (5% 이내)', () => {
+  const kappa = 0.03;
+  const arr = new Float32Array(300);
+  for (let i = 100; i < 280; i++) arr[i] = Math.exp(-kappa * (i - 100));
+  const measured = fitExponential(arr, 100, 200);
+  near(measured, kappa, kappa * 0.05, 'κ');
+});
+
+test('fitExponential: 유효 점 < 2이면 0 반환', () => {
+  const arr = new Float32Array(10);  // 모두 0 → log 계산 불가
+  near(fitExponential(arr, 5, 5), 0, 1e-9, '단일 점');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

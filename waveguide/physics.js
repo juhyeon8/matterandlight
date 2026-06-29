@@ -25,7 +25,22 @@
     return out;
   }
 
-  var API = { waveNumber: waveNumber, cutoffInfo: cutoffInfo, theoryCurve: theoryCurve };
+  function fitExponential(ampArr, xStart, xEnd) {
+    var sumXX = 0, sumXY = 0, sumX = 0, sumY = 0, cnt = 0;
+    for (var x = xStart; x <= xEnd; x++) {
+      if (ampArr[x] < 1e-10) continue;
+      var lv = Math.log(ampArr[x]);
+      sumXX += x * x; sumXY += x * lv; sumX += x; sumY += lv; cnt++;
+    }
+    if (cnt < 2) return 0;
+    var denom = cnt * sumXX - sumX * sumX;
+    if (Math.abs(denom) < 1e-12) return 0;
+    var slope = (cnt * sumXY - sumX * sumY) / denom;
+    return -slope;
+  }
+
+  var API = { waveNumber: waveNumber, cutoffInfo: cutoffInfo, theoryCurve: theoryCurve,
+              fitExponential: fitExponential };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { global.WG = global.WG || {}; Object.assign(global.WG, API); }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

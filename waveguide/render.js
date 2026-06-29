@@ -46,15 +46,12 @@
     ctx.strokeStyle = '#9aa6d8'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, jTop); ctx.lineTo(geom.Nx, jTop);
     ctx.moveTo(0, jBot); ctx.lineTo(geom.Nx, jBot); ctx.stroke();
-    if (geom.geometry === 'B') {                  // 왼쪽 끝벽
-      ctx.beginPath(); ctx.moveTo(0.5, jTop); ctx.lineTo(0.5, jBot); ctx.stroke();
-    }
   }
 
   function drawSourceDots(ctx, sources, original, geom) {
     var Ny = geom.Ny;
     function dot(x, y, fill) {
-      if (x < 0 || x >= geom.Nx) return;          // 끝벽 너머(−x0)는 화면 밖
+      if (x < 0 || x >= geom.Nx) return;
       ctx.fillStyle = fill; ctx.beginPath();
       ctx.arc(x, Ny - 1 - y, 3, 0, Math.PI * 2); ctx.fill();
     }
@@ -64,25 +61,49 @@
     if (original) dot(original.x, original.y, '#ffd479');
   }
 
-  function drawGraph(ctx, amp, theory, x0, geom) {
+  // fitInterval = {xStart, xEnd} | null,  kappaThy = κ(셀⁻¹) | null
+  function drawGraph(ctx, amp, fitInterval, kappaThy, geom) {
     var W = geom.Nx, H = 120;
     ctx.clearRect(0, 0, W, H);
-    var max = 1e-9;
-    for (var i = x0; i < amp.length; i++) if (amp[i] > max) max = amp[i];
-    function y(v) { return H - 6 - (v / max) * (H - 16); }
-    // 이론(점선)
-    ctx.strokeStyle = '#ffd479'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (var t = x0; t < amp.length; t++) {
-      var xx = (t - x0) / (amp.length - 1 - x0) * W;
-      if (t === x0) ctx.moveTo(xx, y(theory[t - x0])); else ctx.lineTo(xx, y(theory[t - x0]));
+    if (!amp) return;
+
+    var xS, xE, baseline;
+    if (fitInterval && kappaThy) {
+      // 차단 모드: fitInterval 기준으로 정규화
+      xS = fitInterval.xStart;
+      xE = Math.min(fitInterval.xEnd + 40, amp.length - 1);
+      baseline = amp[xS];
+    } else {
+      // 전파 모드: x0부터 전체 진폭 표시
+      xS = geom.x0; xE = amp.length - 1;
+      baseline = 1e-9;
+      for (var k = xS; k <= xE; k++) if (amp[k] > baseline) baseline = amp[k];
     }
-    ctx.stroke(); ctx.setLineDash([]);
-    // 측정(실선)
+    if (baseline < 1e-10) return;
+
+    var xRange = Math.max(xE - xS, 1);
+    function toX(x) { return (x - xS) / xRange * W; }
+    function toY(v) { var c = v < 0 ? 0 : v > 1 ? 1 : v; return H - 6 - c * (H - 16); }
+
+    // 이론 곡선 (점선) — 차단 모드에서만
+    if (fitInterval && kappaThy) {
+      ctx.strokeStyle = '#ffd479'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (var t = xS; t <= xE; t++) {
+        var tv = Math.exp(-kappaThy * (t - xS));
+        if (t === xS) ctx.moveTo(toX(t), toY(tv));
+        else ctx.lineTo(toX(t), toY(tv));
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // 측정 곡선 (실선)
     ctx.strokeStyle = '#7fd6ff'; ctx.lineWidth = 1.8; ctx.beginPath();
-    for (var m = x0; m < amp.length; m++) {
-      var mx = (m - x0) / (amp.length - 1 - x0) * W;
-      if (m === x0) ctx.moveTo(mx, y(amp[m])); else ctx.lineTo(mx, y(amp[m]));
+    var first = true;
+    for (var m = xS; m <= xE; m++) {
+      var mv = amp[m] / baseline;
+      if (first) { ctx.moveTo(toX(m), toY(mv)); first = false; }
+      else ctx.lineTo(toX(m), toY(mv));
     }
     ctx.stroke();
   }

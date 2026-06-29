@@ -18,9 +18,10 @@ html, body { margin: 0; padding: 0; background: #0f1320; color: #e8ebf5;
   margin: 12px 0 4px; }
 .readout { color: #ffd479; font-weight: 600; }
 input[type="range"] { width: 100%; }
-#playBtn { width: 100%; margin-top: 14px; background: #232a4a; color: #e8ebf5;
-  border: 1px solid #3a4270; border-radius: 6px; padding: 8px; font-size: 0.85rem; cursor: pointer; }
-#playBtn:hover { background: #2e3766; }
+#pauseBtn { width: 100%; margin-top: 8px; background: #232a4a; color: #e8ebf5;
+  border: 1px solid #3a4270; border-radius: 6px; padding: 7px; font-size: 0.85rem; cursor: pointer; }
+#pauseBtn:hover { background: #2e3766; }
+.note { font-size: 0.75rem; color: #8892b5; line-height: 1.6; margin-top: 10px; }
 .info { font-size: 0.82rem; color: #c3cae8; line-height: 1.5; margin-top: 8px; }
 
 .panels { display: flex; flex-direction: column; gap: 14px; }
