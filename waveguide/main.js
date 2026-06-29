@@ -7,7 +7,7 @@
   var state = { lambda: 160, a: 64, N: 12, phase: 0, dPhi: 0.15, paused: false };
 
   var table = null, incident = null, scattered = null, total = null, scale = 1;
-  var cachedAmp = null, fitInterval = null, measKappa = null;
+  var cachedAmp = null, cachedMode = null, fitInterval = null, measKappa = null;
 
   var el = function (id) { return document.getElementById(id); };
   var cvInc = el('cvInc'), cvScat = el('cvScat'), cvTot = el('cvTot'), cvGraph = el('cvGraph');
@@ -16,7 +16,7 @@
   var gInc = cvInc.getContext('2d'), gScat = cvScat.getContext('2d'),
       gTot = cvTot.getContext('2d'), gGraph = cvGraph.getContext('2d');
 
-  function geom() { return { Nx: Nx, Ny: Ny, y0: y0, a: state.a, x0: x0Const }; }
+  function geom() { return { Nx: Nx, Ny: Ny, y0: y0, a: state.a, x0: x0Const, mmPerCell: 2 }; }
 
   function plateWallAvg(field, y0pos, aCell, x0pos) {
     var fNy = field.Ny, re = field.re, im = field.im;
@@ -33,16 +33,11 @@
     return cnt > 0 ? s / cnt : 0;
   }
 
-  function computeFitInterval(amp, x0pos, aCell, lambdaCell) {
-    var xStart = x0pos + Math.max(aCell, Math.floor(lambdaCell / 2));
-    if (xStart >= amp.length - 1) return null;
-    var baseline = amp[xStart];
-    if (baseline < 1e-10) return null;
-    var threshold = baseline * 0.05;
-    var xEnd = xStart;
-    for (var x = xStart + 1; x < amp.length; x++) {
-      if (amp[x] >= threshold) xEnd = x; else break;
-    }
+  // 창 [x0+20, x0+70]: 근접장(0~20셀)과 noise floor(x0+80~ 이후) 사이의 sweet spot
+  // N=40 기준으로 검증됨 — N 부족 시 κ 오차 >20%가 되어 경고가 표시됨
+  function computeFitInterval(amp, x0pos) {
+    var xStart = x0pos + 20;
+    var xEnd = Math.min(x0pos + 70, amp.length - 1);
     return { xStart: xStart, xEnd: xEnd, valid: (xEnd - xStart) >= 10 };
   }
 
@@ -63,15 +58,16 @@
   function recomputeTotal() {
     total = W.addComplex(W.makeField(Nx, Ny), incident, scattered);
     cachedAmp = W.centerlineAmplitude(total, y0);
+    cachedMode = W.modeCoefficient(total, y0, state.a);
     var max = 1e-9;
     for (var i = 0; i < cachedAmp.length; i++) if (cachedAmp[i] > max) max = cachedAmp[i];
     scale = max * 0.55;
 
     var info = W.cutoffInfo(state.lambda, state.a);
     if (info.evanescent) {
-      fitInterval = computeFitInterval(cachedAmp, x0Const, state.a, state.lambda);
+      fitInterval = computeFitInterval(cachedMode, x0Const);
       measKappa = (fitInterval && fitInterval.valid)
-        ? W.fitExponential(cachedAmp, fitInterval.xStart, fitInterval.xEnd)
+        ? W.fitExponential(cachedMode, fitInterval.xStart, fitInterval.xEnd)
         : null;
     } else {
       fitInterval = null;
@@ -139,7 +135,7 @@
     W.drawSourceDots(gScat, imgs, null, g);
     W.drawSourceDots(gTot, imgs, orig, g);
     var info = W.cutoffInfo(state.lambda, state.a);
-    W.drawGraph(gGraph, cachedAmp, fitInterval, info.evanescent ? info.kappa : null, g);
+    W.drawGraph(gGraph, cachedMode, x0Const, info.evanescent ? info.kappa : null, g);
     requestAnimationFrame(render);
   }
 

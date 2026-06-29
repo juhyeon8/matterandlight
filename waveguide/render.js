@@ -22,6 +22,28 @@
     return out;
   }
 
+  // n=1 도파관 모드 계수: E(x,j)를 sin(π(j−jBot)/span)에 투영
+  // 차단 시 |c1(x)| ∝ exp(−κx), 전파 시 ≈ 상수
+  function modeCoefficient(field, y0, a) {
+    var Nx = field.Nx, Ny = field.Ny, re = field.re, im = field.im;
+    var jBot = Math.round(y0 - a / 2);
+    var jTop = Math.round(y0 + a / 2);
+    var span = jTop - jBot;
+    if (span < 1) return new Float32Array(Nx);
+    var out = new Float32Array(Nx);
+    for (var i = 0; i < Nx; i++) {
+      var sumRe = 0, sumIm = 0;
+      for (var j = jBot; j <= jTop; j++) {
+        var w = Math.sin(Math.PI * (j - jBot) / span);
+        var idx = i * Ny + j;
+        sumRe += re[idx] * w;
+        sumIm += im[idx] * w;
+      }
+      out[i] = Math.sqrt(sumRe * sumRe + sumIm * sumIm) / span;
+    }
+    return out;
+  }
+
   // 복소장 → 캔버스: 인스턴스값 = re·cosφ + im·sinφ (외향파 규약: φ 증가시 파면이 바깥으로)
   // j 뒤집기: 화면 y는 위로 증가하도록 (j=0이 화면 아래)
   function drawField(ctx, field, scale, phase) {
@@ -41,11 +63,43 @@
   }
 
   function drawPlates(ctx, geom) {
-    var Ny = geom.Ny, y0 = geom.y0, a = geom.a;
-    var jTop = Ny - 1 - (y0 + a / 2), jBot = Ny - 1 - (y0 - a / 2);
+    var Nx = geom.Nx, Ny = geom.Ny, y0 = geom.y0, a = geom.a;
+    var yTop = Ny - 1 - (y0 + a / 2);   // 캔버스 y (위=0)
+    var yBot = Ny - 1 - (y0 - a / 2);
+
+    // 도파관 내부 옅은 밴드
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(0, yTop, Nx, yBot - yTop);
+
+    // 도체판 선
     ctx.strokeStyle = '#9aa6d8'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, jTop); ctx.lineTo(geom.Nx, jTop);
-    ctx.moveTo(0, jBot); ctx.lineTo(geom.Nx, jBot); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, yTop); ctx.lineTo(Nx, yTop);
+    ctx.moveTo(0, yBot); ctx.lineTo(Nx, yBot);
+    ctx.stroke();
+
+    // 도체판 라벨
+    ctx.fillStyle = '#9aa6d8';
+    ctx.font = '9px "Segoe UI","Malgun Gothic",sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('도체판', 4, yTop - 3);
+    ctx.fillText('도체판', 4, yBot + 11);
+
+    // 가로 눈금 (캔버스 하단 — 위 패널과 같은 x 위치 표시)
+    var mmPerCell = geom.mmPerCell || 2;
+    var cellsPerTick = 50;   // 100 mm 간격
+    var markY1 = Ny - 13, markY2 = Ny - 5;
+    ctx.strokeStyle = '#3a4270'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#6a74a0';
+    ctx.font = '9px "Segoe UI","Malgun Gothic",sans-serif';
+    ctx.textAlign = 'center';
+    for (var cx = 0; cx < Nx; cx += cellsPerTick) {
+      var mm = cx * mmPerCell;
+      ctx.beginPath(); ctx.moveTo(cx, markY1); ctx.lineTo(cx, markY2); ctx.stroke();
+      if (mm % 200 === 0) ctx.fillText(mm + '', cx, markY1 - 1);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText('mm', 2, markY1 - 1);
   }
 
   function drawSourceDots(ctx, sources, original, geom) {
@@ -61,38 +115,42 @@
     if (original) dot(original.x, original.y, '#ffd479');
   }
 
-  // fitInterval = {xStart, xEnd} | null,  kappaThy = κ(셀⁻¹) | null
-  function drawGraph(ctx, amp, fitInterval, kappaThy, geom) {
+  // modeArr: Float32Array of |c1(x)|,  x0pos: 소스 x위치 (= 정규화 기준)
+  // kappaThy: 이론 κ(셀⁻¹) | null,  geom: {Nx, mmPerCell, ...}
+  // 가로축은 ①②③ 패널과 동일한 픽셀 매핑 (x셀 = x픽셀)
+  function drawGraph(ctx, modeArr, x0pos, kappaThy, geom) {
     var W = geom.Nx, H = 120;
     ctx.clearRect(0, 0, W, H);
-    if (!amp) return;
+    if (!modeArr) return;
 
-    var xS, xE, baseline;
-    if (fitInterval && kappaThy) {
-      // 차단 모드: fitInterval 기준으로 정규화
-      xS = fitInterval.xStart;
-      xE = Math.min(fitInterval.xEnd + 40, amp.length - 1);
-      baseline = amp[xS];
-    } else {
-      // 전파 모드: x0부터 전체 진폭 표시
-      xS = geom.x0; xE = amp.length - 1;
-      baseline = 1e-9;
-      for (var k = xS; k <= xE; k++) if (amp[k] > baseline) baseline = amp[k];
+    // 정규화 기준: x0pos 이후 최댓값
+    var baseline = 1e-9;
+    for (var bx = x0pos; bx < modeArr.length; bx++) {
+      if (modeArr[bx] > baseline) baseline = modeArr[bx];
     }
     if (baseline < 1e-10) return;
 
-    var xRange = Math.max(xE - xS, 1);
-    function toX(x) { return (x - xS) / xRange * W; }
-    function toY(v) { var c = v < 0 ? 0 : v > 1 ? 1 : v; return H - 6 - c * (H - 16); }
+    // y 매핑 (하단 16px을 눈금용으로 확보)
+    function toY(v) {
+      var c = v < 0 ? 0 : v > 1.1 ? 1.1 : v;
+      return (H - 18) - c / 1.1 * (H - 30);
+    }
 
-    // 이론 곡선 (점선) — 차단 모드에서만
-    if (fitInterval && kappaThy) {
+    // x0 위치 수직 점선 마커
+    ctx.strokeStyle = 'rgba(255,212,121,0.30)';
+    ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x0pos, 2); ctx.lineTo(x0pos, H - 18);
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // 이론 곡선 (점선, 차단 모드에서만)
+    if (kappaThy) {
+      var normAtRef = modeArr[x0pos] / baseline;
       ctx.strokeStyle = '#ffd479'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
       ctx.beginPath();
-      for (var t = xS; t <= xE; t++) {
-        var tv = Math.exp(-kappaThy * (t - xS));
-        if (t === xS) ctx.moveTo(toX(t), toY(tv));
-        else ctx.lineTo(toX(t), toY(tv));
+      for (var t = x0pos; t < W; t++) {
+        var tv = normAtRef * Math.exp(-kappaThy * (t - x0pos));
+        if (t === x0pos) ctx.moveTo(t, toY(tv));
+        else ctx.lineTo(t, toY(tv));
       }
       ctx.stroke(); ctx.setLineDash([]);
     }
@@ -100,15 +158,32 @@
     // 측정 곡선 (실선)
     ctx.strokeStyle = '#7fd6ff'; ctx.lineWidth = 1.8; ctx.beginPath();
     var first = true;
-    for (var m = xS; m <= xE; m++) {
-      var mv = amp[m] / baseline;
-      if (first) { ctx.moveTo(toX(m), toY(mv)); first = false; }
-      else ctx.lineTo(toX(m), toY(mv));
+    for (var m = x0pos; m < W; m++) {
+      var mv = modeArr[m] / baseline;
+      if (first) { ctx.moveTo(m, toY(mv)); first = false; }
+      else ctx.lineTo(m, toY(mv));
     }
     ctx.stroke();
+
+    // 가로 눈금 (①②③ 패널과 동일 x 위치)
+    var mmPerCell = geom.mmPerCell || 2;
+    var cellsPerTick = 50;
+    var markY1 = H - 13, markY2 = H - 5;
+    ctx.strokeStyle = '#3a4270'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#6a74a0';
+    ctx.font = '9px "Segoe UI","Malgun Gothic",sans-serif';
+    ctx.textAlign = 'center';
+    for (var cx = 0; cx < W; cx += cellsPerTick) {
+      var mm = cx * mmPerCell;
+      ctx.beginPath(); ctx.moveTo(cx, markY1); ctx.lineTo(cx, markY2); ctx.stroke();
+      if (mm % 200 === 0) ctx.fillText(mm + '', cx, markY1 - 1);
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#6a74a0';
+    ctx.fillText('mm', 2, markY1 - 1);
   }
 
   var API = { colorForValue: colorForValue, centerlineAmplitude: centerlineAmplitude,
+              modeCoefficient: modeCoefficient,
               drawField: drawField, drawPlates: drawPlates,
               drawSourceDots: drawSourceDots, drawGraph: drawGraph };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

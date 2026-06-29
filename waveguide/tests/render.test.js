@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { colorForValue, centerlineAmplitude } = require('../render.js');
+const { colorForValue, centerlineAmplitude, modeCoefficient } = require('../render.js');
 const { makeField } = require('../field.js');
 
 let pass = 0, fail = 0;
@@ -25,6 +25,24 @@ test('centerlineAmplitude: |E| = hypot(re,im)', () => {
   assert.strictEqual(amp.length, 4);
   assert.ok(Math.abs(amp[2] - 5) < 1e-9, '|E|@i=2 = 5');
   assert.ok(Math.abs(amp[0]) < 1e-9, '빈 칸 0');
+});
+
+test('modeCoefficient: 순수 n=1 모드에서 진폭 균일', () => {
+  const Nx = 6, Ny = 20, y0 = 10, a = 8;
+  const f = makeField(Nx, Ny);
+  const jBot = Math.round(y0 - a / 2), jTop = Math.round(y0 + a / 2);
+  const span = jTop - jBot;
+  for (let i = 0; i < Nx; i++) {
+    for (let j = jBot; j <= jTop; j++) {
+      f.re[i * Ny + j] = Math.sin(Math.PI * (j - jBot) / span);
+    }
+  }
+  const result = modeCoefficient(f, y0, a);
+  assert.strictEqual(result.length, Nx);
+  assert.ok(result[0] > 0, '양수 진폭');
+  for (let i = 1; i < Nx; i++) {
+    assert.ok(Math.abs(result[i] - result[0]) < 1e-6, 'x=' + i + '에서 균일');
+  }
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
