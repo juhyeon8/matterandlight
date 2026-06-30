@@ -35,8 +35,6 @@ input[type="range"] { width: 100%; }
 .cv-wrap canvas { width: 100%; height: auto; display: block; background: #0a0e1c; border-radius: 6px; }
 #cvInc, #cvScat, #cvTot { aspect-ratio: 520 / 220; }
 #cvGraph { aspect-ratio: 520 / 120; }
-#s2CvInc, #s2CvScat, #s2CvTot { aspect-ratio: 520 / 220; }
-#s2CvExt { aspect-ratio: 520 / 120; }
 .cv-label { position: absolute; font-size: 0.72rem; line-height: 1; pointer-events: none; white-space: nowrap; }
 .cv-label-center { transform: translateX(-50%); }
 

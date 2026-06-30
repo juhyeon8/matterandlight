@@ -78,39 +78,31 @@
     ctx.moveTo(0, yBot); ctx.lineTo(Nx, yBot);
     ctx.stroke();
 
-    // 도체판 라벨
-    ctx.fillStyle = '#9aa6d8';
-    ctx.font = '9px "Segoe UI","Malgun Gothic",sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('도체판', 4, yTop - 3);
-    ctx.fillText('도체판', 4, yBot + 11);
-
     // 가로 눈금 (캔버스 하단 — 위 패널과 같은 x 위치 표시)
     var mmPerCell = geom.mmPerCell || 2;
     var cellsPerTick = 50;   // 100 mm 간격
     var markY1 = Ny - 13, markY2 = Ny - 5;
     ctx.strokeStyle = '#3a4270'; ctx.lineWidth = 1;
-    ctx.fillStyle = '#6a74a0';
-    ctx.font = '9px "Segoe UI","Malgun Gothic",sans-serif';
-    ctx.textAlign = 'center';
     for (var cx = 0; cx < Nx; cx += cellsPerTick) {
-      var mm = cx * mmPerCell;
       ctx.beginPath(); ctx.moveTo(cx, markY1); ctx.lineTo(cx, markY2); ctx.stroke();
-      if (mm % 200 === 0) ctx.fillText(mm + '', cx, markY1 - 1);
     }
-    ctx.textAlign = 'left';
-    ctx.fillText('mm', 2, markY1 - 1);
   }
 
   function drawSourceDots(ctx, sources, original, geom) {
     var Ny = geom.Ny;
-    function dot(x, y, fill) {
+    function dot(x, y, fill, alpha) {
       if (x < 0 || x >= geom.Nx) return;
-      ctx.fillStyle = fill; ctx.beginPath();
-      ctx.arc(x, Ny - 1 - y, 3, 0, Math.PI * 2); ctx.fill();
+      var cy = Ny - 1 - y;
+      ctx.globalAlpha = (alpha !== undefined) ? alpha : 1;
+      ctx.beginPath(); ctx.arc(x, cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     for (var i = 0; i < sources.length; i++) {
-      dot(sources[i].x, sources[i].y, sources[i].sign > 0 ? '#ff6b6b' : '#5b9bff');
+      dot(sources[i].x, sources[i].y,
+          sources[i].sign > 0 ? '#ff6b6b' : '#5b9bff',
+          sources[i].alpha);
     }
     if (original) dot(original.x, original.y, '#ffd479');
   }
@@ -170,22 +162,86 @@
     var cellsPerTick = 50;
     var markY1 = H - 13, markY2 = H - 5;
     ctx.strokeStyle = '#3a4270'; ctx.lineWidth = 1;
-    ctx.fillStyle = '#6a74a0';
-    ctx.font = '9px "Segoe UI","Malgun Gothic",sans-serif';
-    ctx.textAlign = 'center';
     for (var cx = 0; cx < W; cx += cellsPerTick) {
-      var mm = cx * mmPerCell;
       ctx.beginPath(); ctx.moveTo(cx, markY1); ctx.lineTo(cx, markY2); ctx.stroke();
-      if (mm % 200 === 0) ctx.fillText(mm + '', cx, markY1 - 1);
     }
-    ctx.textAlign = 'left'; ctx.fillStyle = '#6a74a0';
-    ctx.fillText('mm', 2, markY1 - 1);
+  }
+
+  // N=∞ 모드 전용: ③ 전체장에서 도파관 외부를 "계산 영역 밖"으로 마스킹
+  // 모드 합은 내부 전용 함수이므로 외부를 계산하지 않음을 시각적으로 명시
+  function drawExternalMask(ctx, geom) {
+    var Nx = geom.Nx, Ny = geom.Ny, y0 = geom.y0, a = geom.a;
+    var yTop = Ny - 1 - (y0 + a / 2);   // 캔버스 y — 위 도체판
+    var yBot = Ny - 1 - (y0 - a / 2);   // 캔버스 y — 아래 도체판
+
+    ctx.fillStyle = 'rgba(20,24,40,0.72)';
+    if (yTop > 0) ctx.fillRect(0, 0, Nx, yTop);
+    if (yBot < Ny) ctx.fillRect(0, yBot, Nx, Ny - yBot);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(160,170,210,0.75)';
+    ctx.font = '11px "Segoe UI","Malgun Gothic",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (yTop > 14) ctx.fillText('계산 영역 밖', Nx / 2, yTop / 2);
+    if (Ny - yBot > 14) ctx.fillText('계산 영역 밖', Nx / 2, yBot + (Ny - yBot) / 2);
+    ctx.restore();
+  }
+
+  // wrappers: { inc, scat, tot, graph } — .cv-wrap 요소들
+  // 도체판·mm 라벨을 HTML span으로 관리 (캔버스 CSS 스케일에 무관하게 선명)
+  function updateOverlays(wrappers, geom) {
+    var Nx = geom.Nx, Ny = geom.Ny, y0 = geom.y0, a = geom.a;
+    var mmPerCell = geom.mmPerCell || 2;
+    var cellsPerTick = 50;
+
+    function clear(w) {
+      var els = w.getElementsByClassName('cv-label');
+      while (els.length) els[0].parentNode.removeChild(els[0]);
+    }
+
+    function mkSpan(w, text, leftPct, topPct, center, color) {
+      var s = document.createElement('span');
+      s.className = 'cv-label' + (center ? ' cv-label-center' : '');
+      s.style.left = leftPct.toFixed(2) + '%';
+      s.style.top = topPct.toFixed(2) + '%';
+      s.style.color = color;
+      s.textContent = text;
+      w.appendChild(s);
+    }
+
+    var yTop = Ny - 1 - (y0 + a / 2);
+    var yBot = Ny - 1 - (y0 - a / 2);
+    var markY = Ny - 13;
+
+    [wrappers.inc, wrappers.scat, wrappers.tot].forEach(function (w) {
+      clear(w);
+      mkSpan(w, '도체판', 4 / Nx * 100, (yTop - 13) / Ny * 100, false, '#9aa6d8');
+      mkSpan(w, '도체판', 4 / Nx * 100, (yBot + 2) / Ny * 100, false, '#9aa6d8');
+      mkSpan(w, 'mm', 4 / Nx * 100, (markY - 12) / Ny * 100, false, '#6a74a0');
+      for (var cx = cellsPerTick; cx < Nx; cx += cellsPerTick) {
+        var mm = cx * mmPerCell;
+        if (mm % 200 === 0)
+          mkSpan(w, mm + '', cx / Nx * 100, (markY - 12) / Ny * 100, true, '#6a74a0');
+      }
+    });
+
+    var Hg = 120, markYg = Hg - 13;
+    clear(wrappers.graph);
+    mkSpan(wrappers.graph, 'mm', 4 / Nx * 100, (markYg - 12) / Hg * 100, false, '#6a74a0');
+    for (var gx = cellsPerTick; gx < Nx; gx += cellsPerTick) {
+      var gmm = gx * mmPerCell;
+      if (gmm % 200 === 0)
+        mkSpan(wrappers.graph, gmm + '', gx / Nx * 100, (markYg - 12) / Hg * 100, true, '#6a74a0');
+    }
   }
 
   var API = { colorForValue: colorForValue, centerlineAmplitude: centerlineAmplitude,
               modeCoefficient: modeCoefficient,
               drawField: drawField, drawPlates: drawPlates,
-              drawSourceDots: drawSourceDots, drawGraph: drawGraph };
+              drawSourceDots: drawSourceDots, drawGraph: drawGraph,
+              drawExternalMask: drawExternalMask,
+              updateOverlays: updateOverlays };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { global.WG = global.WG || {}; Object.assign(global.WG, API); }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

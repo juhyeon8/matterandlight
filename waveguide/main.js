@@ -4,13 +4,15 @@
   var Nx = 520, Ny = 220, y0 = 110;
   var x0Const = 130;
 
-  var state = { lambda: 160, a: 64, N: 12, phase: 0, dPhi: 0.15, paused: false };
+  var state = { lambda: 160, a: 64, N: 12, phase: 0, dPhi: 0.15, paused: false, modeInfinity: false };
 
   var table = null, incident = null, scattered = null, total = null, scale = 1;
   var cachedAmp = null, cachedMode = null, fitInterval = null, measKappa = null;
+  var fadedImgs = [];
 
   var el = function (id) { return document.getElementById(id); };
   var cvInc = el('cvInc'), cvScat = el('cvScat'), cvTot = el('cvTot'), cvGraph = el('cvGraph');
+  var wraps = { inc: cvInc.parentNode, scat: cvScat.parentNode, tot: cvTot.parentNode, graph: cvGraph.parentNode };
   [cvInc, cvScat, cvTot].forEach(function (c) { c.width = Nx; c.height = Ny; });
   cvGraph.width = Nx; cvGraph.height = 120;
   var gInc = cvInc.getContext('2d'), gScat = cvScat.getContext('2d'),
@@ -41,6 +43,18 @@
     return { xStart: xStart, xEnd: xEnd, valid: (xEnd - xStart) >= 10 };
   }
 
+  // N=∞ 표시용 — m이 클수록 희미해지는 영상 점 목록 (alpha 페이드아웃)
+  function buildFadedImages() {
+    var imgs = [], N_disp = 40;
+    for (var m = 1; m <= N_disp; m++) {
+      var sign = (m % 2 === 0) ? 1 : -1;
+      var alpha = Math.max(0.05, 1 - m / (N_disp + 1));
+      imgs.push({ x: x0Const, y: y0 + m * state.a, sign: sign, alpha: alpha });
+      imgs.push({ x: x0Const, y: y0 - m * state.a, sign: sign, alpha: alpha });
+    }
+    return imgs;
+  }
+
   function rebuildTable() {
     var k = 2 * Math.PI / state.lambda;
     var rMax = Math.hypot(Nx + x0Const, Ny + state.N * state.a) + 10;
@@ -50,13 +64,20 @@
   function recomputeAll() {
     rebuildTable();
     incident = W.computeField(W.makeField(Nx, Ny), [{ x: x0Const, y: y0, sign: 1 }], table);
-    scattered = W.computeField(W.makeField(Nx, Ny),
-      W.generateImages('A', state.N, x0Const, y0, state.a), table);
-    recomputeTotal();
+    if (state.modeInfinity) {
+      total = W.computeModeField(Nx, Ny, y0, state.a, state.lambda, x0Const, 41);
+      scattered = W.subtractComplex(W.makeField(Nx, Ny), total, incident);
+      fadedImgs = buildFadedImages();
+    } else {
+      scattered = W.computeField(W.makeField(Nx, Ny),
+        W.generateImages('A', state.N, x0Const, y0, state.a), table);
+      total = W.addComplex(W.makeField(Nx, Ny), incident, scattered);
+      fadedImgs = [];
+    }
+    afterFieldsSet();
   }
 
-  function recomputeTotal() {
-    total = W.addComplex(W.makeField(Nx, Ny), incident, scattered);
+  function afterFieldsSet() {
     cachedAmp = W.centerlineAmplitude(total, y0);
     cachedMode = W.modeCoefficient(total, y0, state.a);
     var max = 1e-9;
@@ -75,8 +96,12 @@
     }
 
     var wallAvg = plateWallAvg(total, y0, state.a, x0Const);
-    el('plateInfo').textContent = '도체판 위 |E| 평균: ' + wallAvg.toFixed(4) + '  (N ↑ → 0에 수렴)';
+    var wallNote = state.modeInfinity
+      ? '도체판 위 |E| 평균: ' + wallAvg.toFixed(6) + '  (N=∞ → 이론값 0)'
+      : '도체판 위 |E| 평균: ' + wallAvg.toFixed(4) + '  (N ↑ → 0에 수렴)';
+    el('plateInfo').textContent = wallNote;
 
+    W.updateOverlays(wraps, geom());
     syncLabels();
   }
 
@@ -84,7 +109,7 @@
     var lamMm = state.lambda * 2, aMm = state.a * 2;
     el('lambdaVal').textContent = lamMm + ' mm';
     el('aVal').textContent = aMm + ' mm  (2a = ' + (aMm * 2) + ' mm)';
-    el('nVal').textContent = state.N + ' 쌍';
+    el('nVal').textContent = state.modeInfinity ? '∞ (모드 합)' : state.N + ' 쌍';
 
     var freqHz = 3e11 / lamMm;
     var freqStr = freqHz >= 1e9
@@ -128,9 +153,10 @@
     W.drawField(gScat, scattered, scale, state.phase);
     W.drawField(gTot, total, scale, state.phase);
     var g = geom();
+    if (state.modeInfinity) W.drawExternalMask(gTot, g);  // ③에만, N=∞일 때만
     W.drawPlates(gInc, g); W.drawPlates(gScat, g); W.drawPlates(gTot, g);
-    var imgs = W.generateImages('A', state.N, x0Const, y0, state.a);
     var orig = { x: x0Const, y: y0 };
+    var imgs = state.modeInfinity ? fadedImgs : W.generateImages('A', state.N, x0Const, y0, state.a);
     W.drawSourceDots(gInc, [], orig, g);
     W.drawSourceDots(gScat, imgs, null, g);
     W.drawSourceDots(gTot, imgs, orig, g);
@@ -149,6 +175,12 @@
   });
   el('nImg').addEventListener('input', function (e) {
     state.N = +e.target.value; recomputeAll(); el('nImg').value = state.N;
+  });
+  el('modeInf').addEventListener('change', function (e) {
+    state.modeInfinity = e.target.checked;
+    el('nImg').disabled = state.modeInfinity;
+    el('modeInfCaption').style.display = state.modeInfinity ? 'block' : 'none';
+    recomputeAll();
   });
   el('speed').addEventListener('input', function (e) {
     state.dPhi = +e.target.value;
