@@ -14,10 +14,11 @@
 </header>
 
 <div class="tabs">
-  <button id="tabA" class="tab active">탭 A · 무한 평행판</button>
+  <button id="tabA" class="tab active" onclick="switchTab('A')">무한 평행판</button>
+  <button id="tabB" class="tab" onclick="switchTab('B')">외부 차폐 수렴</button>
 </div>
 
-<div class="app">
+<div id="paneA" class="app">
   <aside class="controls">
     <section class="control-group">
       <label class="slider-label">파장 λ <span class="readout" id="lambdaVal"></span></label>
@@ -28,12 +29,16 @@
 
       <label class="slider-label">영상 쌍 개수 N <span class="readout" id="nVal"></span></label>
       <input type="range" id="nImg" min="0" max="40" step="1" value="12">
+      <label class="mode-inf-row">
+        <input type="checkbox" id="modeInf">
+        <span>N=∞ &nbsp;정확한 도파관 장 (모드 합)</span>
+      </label>
 
       <label class="slider-label">속도 <span class="readout" id="speedVal">0.15 rad/f</span></label>
       <input type="range" id="speed" min="0.05" max="0.50" step="0.05" value="0.15">
       <button id="pauseBtn">⏸ 일시정지</button>
 
-      <p class="note">※ N(영상 쌍)은 수학적 수렴 계수입니다. 영상이 시간 순서로 하나씩 생겨나는 물리적 과정이 아니며, 실제 도체는 경계조건을 한 번에 만족합니다.</p>
+      <p class="note"></p>
     </section>
 
     <section class="control-group">
@@ -46,16 +51,68 @@
   </aside>
 
   <main class="panels">
-    <section class="panel"><h3>&#9312; 입사파 (원본 도선)</h3><canvas id="cvInc"></canvas></section>
-    <section class="panel"><h3>&#9313; 산란파 — 경계조건(E=0)을 만족하는 영상들의 합</h3><canvas id="cvScat"></canvas></section>
-    <section class="panel"><h3>&#9314; 전체장 (&#9312; + &#9313;)</h3><canvas id="cvTot"></canvas></section>
+    <section class="panel"><h3>&#9312; 입사파 (원본 도선)</h3><div class="cv-wrap"><canvas id="cvInc"></canvas></div></section>
+    <section class="panel"><h3>&#9314; 전체장 (&#9312; + &#9313;)</h3><div class="cv-wrap"><canvas id="cvTot"></canvas></div></section>
+    <section class="panel"><h3>&#9313; 산란파 — 경계조건(E=0)을 만족하는 영상들의 합</h3><div class="cv-wrap"><canvas id="cvScat"></canvas></div></section>
     <section class="panel">
       <h3>&#9315; n=1 모드 진폭 |c&#8321;(x)| &mdash; 가로축은 ①②③과 동일 위치 (점선=이론)</h3>
-      <canvas id="cvGraph"></canvas>
+      <div class="cv-wrap"><canvas id="cvGraph"></canvas></div>
       <p class="note" style="margin-top:4px;">가로축은 위 도파관 화면과 같은 위치입니다. 진폭은 ▏마커(도선 위치)에서 가장 크고, 차단 모드에서는 지수적으로 감쇠합니다.</p>
+      <p class="note mode-inf-caption" id="modeInfCaption">유한 N은 영상들의 근사합, N=∞는 정확한 도파관 모드 합입니다. 둘은 같은 극한으로 수렴합니다 — 영상 간섭과 모드 분해가 같은 물리임을 보여줍니다. N=∞에서도 영상은 무한히 존재합니다. 모드 합 장은 이 무한한 영상들의 합과 정확히 같습니다 — 화면엔 가까운 영상만 표시했습니다.</p>
     </section>
   </main>
 </div>
+
+<div id="paneB" class="app" style="display:none">
+  <aside class="controls">
+    <section class="control-group">
+      <label class="slider-label">파장 λ <span class="readout" id="s2LambdaVal"></span></label>
+      <input type="range" id="s2Lambda" min="48" max="500" step="2" value="156">
+
+      <label class="slider-label">도파관 간격 a <span class="readout" id="s2AVal"></span></label>
+      <input type="range" id="s2AGap" min="96" max="320" step="4" value="208">
+
+      <label class="slider-label">영상 쌍 개수 N <span class="readout" id="s2NVal"></span></label>
+      <input type="range" id="s2NImg" min="0" max="1000" step="1" value="10">
+
+      <label class="slider-label">속도 <span class="readout" id="s2SpeedVal">0.15 rad/f</span></label>
+      <input type="range" id="s2Speed" min="0.05" max="0.50" step="0.05" value="0.15">
+      <button id="s2PauseBtn">⏸ 일시정지</button>
+
+      <p class="note"></p>
+    </section>
+
+    <section class="control-group">
+      <div class="info" id="s2CutoffBadge"></div>
+      <div class="info" id="s2FreqInfo"></div>
+      <div class="info" id="s2KappaInfo"></div>
+      <div class="info" id="s2ExtInfo"></div>
+      <div class="info" id="s2IntInfo"></div>
+    </section>
+  </aside>
+
+  <main class="panels">
+    <section class="panel"><h3>&#9312; 입사파 (원본 도선)</h3><div class="cv-wrap"><canvas id="s2CvInc"></canvas></div></section>
+    <section class="panel"><h3>&#9314; 전체장 (&#9312; + &#9313;)</h3><div class="cv-wrap"><canvas id="s2CvTot"></canvas></div></section>
+    <section class="panel"><h3>&#9313; 산란파 — 영상들의 합</h3><div class="cv-wrap"><canvas id="s2CvScat"></canvas></div></section>
+    <section class="panel">
+      <h3>&#9315; 외부 전기장 |E|(x) — 도파관 바깥 띠 (내부 최대값 기준 정규화)</h3>
+      <div class="cv-wrap"><canvas id="s2CvExt"></canvas></div>
+      <p class="note" style="margin-top:4px;">도파관 외부의 전기장입니다. 영상을 늘릴수록(N↑) 외부 장이 0으로 수렴합니다. 무한히 많은 영상이 외부에서 입사파를 완전히 상쇄해 도체의 차폐가 완성됩니다. 유한 N은 근사이며, N=∞에서 외부가 정확히 0이 됩니다. (이상적 완전도체 가정)</p>
+    </section>
+  </main>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.getElementById('paneA').style.display = tab === 'A' ? '' : 'none';
+  document.getElementById('paneB').style.display = tab === 'B' ? '' : 'none';
+  document.getElementById('tabA').classList.toggle('active', tab === 'A');
+  document.getElementById('tabB').classList.toggle('active', tab === 'B');
+  if (tab === 'B' && window.ShieldTab) window.ShieldTab.activate();
+  else if (window.ShieldTab) window.ShieldTab.deactivate();
+}
+</script>
 
 <script src="hankel.js"></script>
 <script src="images.js"></script>
@@ -63,5 +120,6 @@
 <script src="field.js"></script>
 <script src="render.js"></script>
 <script src="main.js"></script>
+<script src="shielding.js"></script>
 </body>
 </html>
