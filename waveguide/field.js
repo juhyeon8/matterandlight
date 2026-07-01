@@ -37,8 +37,15 @@
     return dst;
   }
 
+  function subtractComplex(dst, a, b) {
+    var re = dst.re, im = dst.im, are = a.re, aim = a.im, bre = b.re, bim = b.im;
+    for (var i = 0; i < re.length; i++) { re[i] = are[i] - bre[i]; im[i] = aim[i] - bim[i]; }
+    return dst;
+  }
+
   var API = { makeField: makeField, addOneSource: addOneSource,
-              computeField: computeField, addComplex: addComplex };
+              computeField: computeField, addComplex: addComplex,
+              subtractComplex: subtractComplex };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { global.WG = global.WG || {}; Object.assign(global.WG, API); }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
