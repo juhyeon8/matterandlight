@@ -8,8 +8,8 @@
 
 | 저장소 | 커밋 | 내용 |
 |---|---|---|
-| `Faraday/` (브랜치 `feature/huygens-obstacle`) | **`afae77d`** | 구현 — Phase 1 완료 + Phase 2-0/2-1/2-2 |
-| 바깥 저장소 `C:\dev\01-task(faraday cage)` | **`a5b62fe`** | 설계 문서 |
+| `Faraday/` (브랜치 `feature/huygens-obstacle`) | **`8f80fa8`** | 구현 — Phase 1 완료 + Phase 2-0/2-1/2-2 + 계측 도구 |
+| 바깥 저장소 `C:\dev\01-task(faraday cage)` | **`e4c22cd`** | 설계 문서 |
 
 `Faraday/` 의 기본 브랜치는 **`main`** 입니다 (`master` 아님). 완료 보고의 diff 명령은
 `git diff main -- index.html style.css script.js` 입니다.
@@ -24,11 +24,13 @@
 | | `5a7ceb4` | `compare/` Phase 2-0 골격 |
 | | `86309bd` | `bridge.js` 를 맨 앞으로 · `compare/README` |
 | | `0ddb5f3` | Phase 2-1 마스터 컨트롤바 |
-| | **`afae77d`** | Phase 2-2 정량 패널 · `shared/mom-ref.js` |
+| | `afae77d` | Phase 2-2 정량 패널 · `shared/mom-ref.js` |
+| | **`8f80fa8`** | `tools/measure-tab-switch.js` (배포 대상 아님) |
 | 설계 | `ad31560` → `8cf1a35` | Phase 1 설계 · RESUME 신설 |
 | | `3132719` | 항목 10 확정 · 게이트 2 재정의 |
 | | `0e42430` | Phase 2 계획서 · §3-0 · §15-17 · §15-18 |
-| | **`a5b62fe`** | §6-2 · 게이트 5 범위 · 게이트 10 · §15-19 |
+| | `a5b62fe` | §6-2 · 게이트 5 범위 · 게이트 10 · §15-19 |
+| | **`e4c22cd`** | 미결 (c) 해소 · §15-20 |
 
 ## 2. Phase 1 상태 — ✅ 완료
 
