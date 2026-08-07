@@ -18,6 +18,25 @@
 | 변경 규모 | **18파일 4,574줄 추가 · 삭제 0** |
 | 설계 문서 커밋 | `315201e` (바깥 저장소 `C:\dev\01-task(faraday cage)`) |
 
+### 1-1. 후속 작업 — 비교 페이지 열기 버튼 (**병합 대기**, 2026-08-07)
+
+| | 값 |
+|---|---|
+| **브랜치** | **`feature/compare-launch`** (`Faraday/`, `main` 에서 분기) |
+| **구현 커밋** | **`18e0555`** — bridge.js 가 원본 앱에 비교 페이지 열기 버튼을 삽입 |
+| 변경 파일 | `bridge.js` · `tools/README-file-ab.md`(신설) — **2파일뿐** |
+| **원본 3파일** | **여전히 무수정** — `index.html` 은 `bridge.js` 태그 한 줄, `style.css`·`script.js` 는 diff 0 |
+
+원본 앱 패널 `#mechanismWrap` 바로 아래에 **"도선 격자 모형과 하위헌스-프레넬 모형의 비교"**
+버튼이 생겼습니다. `compare/` 를 새 탭으로 엽니다. `file://` 로 열면 버튼 대신 안내 문구가
+들어갑니다. 설계 §7-1 · §10-2 9번(갱신) · §15-22 · §15-23.
+
+**게이트 9 는 판정 대상이 바뀌었습니다** — 창 전체 픽셀 동일 → `#canvasWrap` 픽셀 동일 +
+패널 DOM 노드 +1. **원본 무수정 원칙(§2-1) 자체는 그대로입니다.**
+
+> **병합하면 이 절과 §2 의 `bridge.js` 줄을 다시 갱신할 것.** 병합 커밋·태그를 §1 에 넣고
+> 이 "병합 대기" 표시를 지웁니다.
+
 **원본 3파일은 무수정입니다.** `index.html` 의 `<script src="bridge.js"></script>` **한 줄**이
 전부이고 `style.css`·`script.js` 는 diff 가 없습니다. 물리 엔진(`floquetZ`·`floquetField`·
 `solveComplex`·`besselJ0`·`besselY0`·`recompute`·`computeTransmittance`)도 손대지 않았습니다.
@@ -53,7 +72,7 @@
 | 경로 | 내용 |
 |---|---|
 | `index.html`·`style.css`·`script.js` | **원본 격자 모형** (무수정, `bridge.js` 태그 1줄만 추가) |
-| `bridge.js` | 부모↔iframe 다리. **최상위 프레임에서는 아무것도 하지 않습니다** (`window.top === window` 면 즉시 반환) |
+| `bridge.js` | **두 역할을 겸합니다.** ① iframe 안 — 부모↔iframe 다리(`postMessage` · `?embed=1` 패널 숨김). ② 최상위 프레임 — 원본 앱 패널에 비교 페이지 열기 버튼 **한 개만** 삽입하고 다리 쪽 동작은 하지 않습니다. `setupBridge()` / `setupCompareLaunch()` 로 분리. 파일을 나누지 않는 이유는 `index.html` 에 태그를 더 넣어야 하기 때문입니다 (설계 §7 · §15-22) |
 | `huygens/` | 하위헌스-장애물 대조군. `physics.js`(순수 물리·DOM 접근 0) · `verify.js`(판정 단일 출처, 브라우저·Node 공용) |
 | `shared/floquet-ref.js` · `mom-ref.js` | 원본 물리의 **글자 그대로 복사본** + Node 테스트. 중복이 있어도 합치지 않습니다 |
 | `compare/` | 좌우 비교 페이지 — 마스터 컨트롤바 · 정량 패널 [A]/[B] · T(λ) 곡선 · CSV |
